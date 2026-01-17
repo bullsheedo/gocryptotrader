@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exchange Monitoring Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .last-update {
+            color: #94a3b8;
+            font-size: 0.9rem;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .summary-card {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #3b82f6;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .summary-card.healthy {
+            border-left-color: #10b981;
+        }
+
+        .summary-card.warning {
+            border-left-color: #f59e0b;
+        }
+
+        .summary-card.critical {
+            border-left-color: #ef4444;
+        }
+
+        .summary-card h3 {
+            font-size: 0.875rem;
+            color: #94a3b8;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .summary-card .value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #e2e8f0;
+        }
+
+        .exchanges-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+            gap: 20px;
+        }
+
+        .exchange-card {
+            background: #1e293b;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            border: 2px solid #334155;
+            transition: all 0.3s ease;
+        }
+
+        .exchange-card:hover {
+            border-color: #3b82f6;
+            box-shadow: 0 4px 8px rgba(59, 130, 246, 0.2);
+        }
+
+        .exchange-card.healthy {
+            border-color: #10b981;
+        }
+
+        .exchange-card.warning {
+            border-color: #f59e0b;
+        }
+
+        .exchange-card.critical {
+            border-color: #ef4444;
+        }
+
+        .exchange-card.no-data {
+            border-color: #64748b;
+            opacity: 0.6;
+        }
+
+        .exchange-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #334155;
+        }
+
+        .exchange-name {
+            font-size: 1.25rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-badge.healthy {
+            background: #10b98120;
+            color: #10b981;
+        }
+
+        .status-badge.warning {
+            background: #f59e0b20;
+            color: #f59e0b;
+        }
+
+        .status-badge.critical {
+            background: #ef444420;
+            color: #ef4444;
+        }
+
+        .status-badge.no-data {
+            background: #64748b20;
+            color: #94a3b8;
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #334155;
+        }
+
+        .metric-row:last-child {
+            border-bottom: none;
+        }
+
+        .metric-label {
+            color: #94a3b8;
+            font-size: 0.875rem;
+        }
+
+        .metric-value {
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .metric-value.good {
+            color: #10b981;
+        }
+
+        .metric-value.warning {
+            color: #f59e0b;
+        }
+
+        .metric-value.critical {
+            color: #ef4444;
+        }
+
+        .disconnects-section {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #334155;
+        }
+
+        .disconnects-title {
+            font-size: 0.875rem;
+            color: #94a3b8;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .disconnect-item {
+            background: #0f172a;
+            padding: 8px;
+            border-radius: 4px;
+            margin-bottom: 6px;
+            font-size: 0.813rem;
+            color: #cbd5e1;
+        }
+
+        .disconnect-time {
+            color: #f59e0b;
+            font-weight: 600;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #94a3b8;
+        }
+
+        .error {
+            background: #ef444420;
+            border: 1px solid #ef4444;
+            color: #ef4444;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .pulse {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .error-codes {
+            margin-top: 30px;
+            background: #1e293b;
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid #334155;
+        }
+
+        .error-codes h2 {
+            color: #60a5fa;
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+
+        .error-code-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+        }
+
+        .error-code-item {
+            background: #0f172a;
+            padding: 12px;
+            border-radius: 6px;
+            border-left: 3px solid #3b82f6;
+        }
+
+        .error-code-item.critical {
+            border-left-color: #ef4444;
+        }
+
+        .error-code-item.warning {
+            border-left-color: #f59e0b;
+        }
+
+        .error-code-number {
+            font-weight: bold;
+            color: #60a5fa;
+            font-size: 1.1rem;
+        }
+
+        .error-code-name {
+            color: #e2e8f0;
+            font-weight: 600;
+            margin: 5px 0;
+        }
+
+        .error-code-desc {
+            color: #94a3b8;
+            font-size: 0.875rem;
+        }
+
+        .toggle-codes {
+            background: #334155;
+            color: #e2e8f0;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin-bottom: 15px;
+        }
+
+        .toggle-codes:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Exchange Monitoring Dashboard</h1>
+            <div class="last-update">Last updated: <span id="lastUpdate">Loading...</span></div>
+        </header>
+
+        <div id="content">
+            <div class="loading pulse">Loading exchange data...</div>
+        </div>
+
+        <div class="error-codes">
+            <button class="toggle-codes" onclick="toggleErrorCodes()">
+                📚 Show/Hide WebSocket Error Code Reference
+            </button>
+            <div id="error-codes-content" style="display: none;">
+                <h2>WebSocket Close Codes</h2>
+                <div class="error-code-grid">
+                    <div class="error-code-item">
+                        <div class="error-code-number">1000</div>
+                        <div class="error-code-name">Normal Closure</div>
+                        <div class="error-code-desc">Normal close, connection completed successfully</div>
+                    </div>
+                    <div class="error-code-item">
+                        <div class="error-code-number">1001</div>
+                        <div class="error-code-name">Going Away</div>
+                        <div class="error-code-desc">Server going down or browser navigating away</div>
+                    </div>
+                    <div class="error-code-item warning">
+                        <div class="error-code-number">1002</div>
+                        <div class="error-code-name">Protocol Error</div>
+                        <div class="error-code-desc">Endpoint terminating due to protocol error</div>
+                    </div>
+                    <div class="error-code-item warning">
+                        <div class="error-code-number">1003</div>
+                        <div class="error-code-name">Unsupported Data</div>
+                        <div class="error-code-desc">Received data type it cannot accept</div>
+                    </div>
+                    <div class="error-code-item critical">
+                        <div class="error-code-number">1006</div>
+                        <div class="error-code-name">Abnormal Closure</div>
+                        <div class="error-code-desc">Connection closed without close frame (network issue)</div>
+                    </div>
+                    <div class="error-code-item warning">
+                        <div class="error-code-number">1007</div>
+                        <div class="error-code-name">Invalid Frame Data</div>
+                        <div class="error-code-desc">Message data inconsistent with type</div>
+                    </div>
+                    <div class="error-code-item critical">
+                        <div class="error-code-number">1008</div>
+                        <div class="error-code-name">Policy Violation</div>
+                        <div class="error-code-desc">Message violates policy (rate limit, auth, etc)</div>
+                    </div>
+                    <div class="error-code-item critical">
+                        <div class="error-code-number">1009</div>
+                        <div class="error-code-name">Message Too Big</div>
+                        <div class="error-code-desc">Message too large to process</div>
+                    </div>
+                    <div class="error-code-item warning">
+                        <div class="error-code-number">1010</div>
+                        <div class="error-code-name">Missing Extension</div>
+                        <div class="error-code-desc">Client expected server to negotiate extension</div>
+                    </div>
+                    <div class="error-code-item critical">
+                        <div class="error-code-number">1011</div>
+                        <div class="error-code-name">Internal Error</div>
+                        <div class="error-code-desc">Server encountered unexpected condition</div>
+                    </div>
+                    <div class="error-code-item warning">
+                        <div class="error-code-number">1012</div>
+                        <div class="error-code-name">Service Restart</div>
+                        <div class="error-code-desc">Server restarting</div>
+                    </div>
+                    <div class="error-code-item warning">
+                        <div class="error-code-number">1013</div>
+                        <div class="error-code-name">Try Again Later</div>
+                        <div class="error-code-desc">Server overloaded, try again later</div>
+                    </div>
+                    <div class="error-code-item critical">
+                        <div class="error-code-number">1014</div>
+                        <div class="error-code-name">Bad Gateway</div>
+                        <div class="error-code-desc">Gateway or proxy received invalid response</div>
+                    </div>
+                    <div class="error-code-item critical">
+                        <div class="error-code-number">1015</div>
+                        <div class="error-code-name">TLS Handshake</div>
+                        <div class="error-code-desc">TLS handshake failed</div>
+                    </div>
+                    <div class="error-code-item critical">
+                        <div class="error-code-number">4000-4999</div>
+                        <div class="error-code-name">Exchange-Specific</div>
+                        <div class="error-code-desc">Custom error codes defined by exchange</div>
+                    </div>
+                </div>
+                <div style="margin-top: 20px; padding: 15px; background: #0f172a; border-radius: 6px; border-left: 3px solid #3b82f6;">
+                    <h3 style="color: #60a5fa; margin-bottom: 10px;">Common Issues:</h3>
+                    <ul style="color: #94a3b8; margin-left: 20px;">
+                        <li><strong>1008 (Policy Violation)</strong>: Often rate limiting or too many connections. Check subscription limits.</li>
+                        <li><strong>1006 (Abnormal)</strong>: Network issue or server crash. Usually auto-reconnects.</li>
+                        <li><strong>1011 (Internal Error)</strong>: Exchange server issue. Wait and retry.</li>
+                        <li><strong>1001 (Going Away)</strong>: Planned server maintenance or restart.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleErrorCodes() {
+            const content = document.getElementById('error-codes-content');
+            content.style.display = content.style.display === 'none' ? 'block' : 'none';
+        }
+    </script>
+    <script>
+        const API_ENDPOINT = '/api/dashboard';
+        const REFRESH_INTERVAL = 5000; // 5 seconds
+
+        let refreshTimer = null;
+
+        async function fetchDashboardData() {
+            try {
+                const response = await fetch(API_ENDPOINT);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                const data = await response.json();
+                renderDashboard(data);
+                updateLastUpdateTime();
+            } catch (error) {
+                console.error('Error fetching dashboard data:', error);
+                showError(error.message);
+            }
+        }
+
+        function formatUptime(ms) {
+            const seconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(seconds / 60);
+            const hours = Math.floor(minutes / 60);
+            const days = Math.floor(hours / 24);
+            
+            if (days > 0) return `${days}d ${hours % 24}h`;
+            if (hours > 0) return `${hours}h ${minutes % 60}m`;
+            if (minutes > 0) return `${minutes}m ${seconds % 60}s`;
+            return `${seconds}s`;
+        }
+
+        function renderDashboard(data) {
+            const { summary, exchanges } = data;
+            
+            const html = `
+                <div class="summary-grid">
+                    <div class="summary-card">
+                        <h3>Total Exchanges</h3>
+                        <div class="value">${summary.totalExchanges}</div>
+                    </div>
+                    <div class="summary-card healthy">
+                        <h3>Healthy</h3>
+                        <div class="value">${summary.healthyExchanges}</div>
+                    </div>
+                    <div class="summary-card warning">
+                        <h3>Warning</h3>
+                        <div class="value">${summary.warningExchanges}</div>
+                    </div>
+                    <div class="summary-card critical">
+                        <h3>Critical</h3>
+                        <div class="value">${summary.criticalExchanges}</div>
+                    </div>
+                    <div class="summary-card">
+                        <h3>Total Connections</h3>
+                        <div class="value">${summary.totalConnections}</div>
+                    </div>
+                    <div class="summary-card">
+                        <h3>Total Streams</h3>
+                        <div class="value">${summary.totalStreams}</div>
+                    </div>
+                    <div class="summary-card ${summary.totalDisconnects > 0 ? 'warning' : ''}">
+                        <h3>Total Disconnects (24h)</h3>
+                        <div class="value">${summary.totalDisconnects}</div>
+                    </div>
+                </div>
+
+                <div class="exchanges-grid">
+                    ${Object.entries(exchanges).map(([name, data]) => renderExchangeCard(name, data)).join('')}
+                </div>
+            `;
+
+            document.getElementById('content').innerHTML = html;
+        }
+
+        function renderExchangeCard(name, data) {
+            if (data.status === 'no_data') {
+                return `
+                    <div class="exchange-card no-data">
+                        <div class="exchange-header">
+                            <div class="exchange-name">${name}</div>
+                            <span class="status-badge no-data">No Data</span>
+                        </div>
+                        <div class="metric-row">
+                            <span class="metric-label">Status</span>
+                            <span class="metric-value">Worker not running or no health data published</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const connectionHealth = data.connectionHealth || {};
+            const connections = data.connections || {};
+            const performance = data.performance || {};
+            const worker = data.worker || {};
+            const orderBooks = data.orderBooks || {};
+
+            // Handle both standard format and exchange-specific formats
+            let totalConnections = connections.count || connections.total || connections.totalConnections || 0;
+            let totalStreams = connections.totalStreams || 0;
+            let expectedStreams = connections.expectedStreams || 0;
+            
+            // Hyperliquid format: connections.candles and connections.orderbooks
+            if (connections.candles && connections.orderbooks) {
+                totalConnections = 2; // One for candles, one for orderbooks
+                totalStreams = (connections.candles.streams || 0) + (connections.orderbooks.streams || 0);
+                expectedStreams = (connections.candles.expectedStreams || 0) + (connections.orderbooks.expectedStreams || 0);
+            }
+            // Binance has spot/futures sub-objects with .count
+            else if (connections.spot?.count !== undefined || connections.futures?.count !== undefined) {
+                totalConnections = (connections.spot?.count || 0) + (connections.futures?.count || 0);
+                totalStreams = (connections.spot?.totalStreams || 0) + (connections.futures?.totalStreams || 0);
+                expectedStreams = (connections.spot?.expectedStreams || 0) + (connections.futures?.expectedStreams || 0);
+            }
+            // HTX, Bitfinex have spot/futures/perpetual as direct numbers
+            else if (typeof connections.spot === 'number' || typeof connections.futures === 'number' || typeof connections.perpetual === 'number') {
+                totalConnections = (connections.spot || 0) + (connections.futures || 0) + (connections.perpetual || 0);
+            }
+            // OKX has business/public sub-objects for candles
+            else if (connections.business || connections.public) {
+                totalConnections = (connections.business?.count || 0) + (connections.public?.count || 0);
+                totalStreams = (connections.business?.totalStreams || 0) + (connections.public?.totalStreams || 0);
+                expectedStreams = (connections.business?.expectedStreams || 0) + (connections.public?.expectedStreams || 0);
+            }
+            
+            // Add order book connections and streams
+            if (orderBooks.spot !== undefined || orderBooks.futures !== undefined) {
+                totalConnections += (orderBooks.spot || 0) + (orderBooks.futures || 0);
+                totalStreams += orderBooks.totalStreams || 0;
+            }
+
+            // Determine status (include order book health)
+            const obHealth = orderBooks.connectionHealth || {};
+            let status = 'healthy';
+            if (connectionHealth.staleConnections > 0 || obHealth.staleConnections > 0) {
+                status = 'critical';
+            } else if (connectionHealth.unexpectedDisconnects > 0 || connectionHealth.streamDrops > 0 || 
+                       obHealth.unexpectedDisconnects > 0 || obHealth.streamDrops > 0) {
+                status = 'warning';
+            }
+
+            // Recent disconnects (combine candle and order book disconnects)
+            const candleDisconnects = (connectionHealth.recentDisconnects || []).map(d => ({...d, type: 'disconnect', category: 'candle'}));
+            const obDisconnects = (obHealth.recentDisconnects || []).map(d => ({...d, type: 'disconnect', category: 'orderbook'}));
+            
+            // Recent stream drops
+            const streamDrops = (connectionHealth.recentStreamDrops || []).map(d => ({
+                ...d, 
+                type: 'stream_drop',
+                category: 'candle',
+                streamsLost: 1,
+                connectionIndex: 'N/A'
+            }));
+            
+            const recentIssues = [...candleDisconnects, ...obDisconnects, ...streamDrops].sort((a, b) => b.timestamp - a.timestamp);
+            
+            const disconnectsHtml = recentIssues.length > 0 ? `
+                <div class="disconnects-section">
+                    <div class="disconnects-title">Recent Issues (${recentIssues.length})</div>
+                    ${recentIssues.slice(0, 10).map(d => {
+                        if (d.type === 'stream_drop') {
+                            return `
+                            <div class="disconnect-item">
+                                <span class="disconnect-time">${new Date(d.timestamp).toLocaleTimeString()}</span>
+                                <strong>Stream Drop</strong>: ${d.stream || 'unknown'} - ${d.reason}
+                            </div>
+                        `;
+                        } else {
+                            const errorCode = d.reason?.match(/code[_:]?\s*(\d+)/i)?.[1] || 'unknown';
+                            const category = d.category || 'candle';
+                            const market = d.marketType || 'unknown';
+                            return `
+                            <div class="disconnect-item">
+                                <span class="disconnect-time">${new Date(d.timestamp).toLocaleTimeString()}</span>
+                                <strong>${category}</strong> ${market} - Conn ${d.connectionIndex}: ${d.streamsLost} streams
+                                <span style="color: #f59e0b;">[Code ${errorCode}]</span>
+                            </div>
+                        `;
+                        }
+                    }).join('')}
+                </div>
+            ` : '';
+
+            // Calculate candle-only metrics (without order books)
+            let candleConnections = connections.count || connections.total || 0;
+            let candleStreams = connections.totalStreams || 0;
+            let candleExpected = connections.expectedStreams || 0;
+            
+            // Hyperliquid format: connections.candles and connections.orderbooks
+            if (connections.candles && typeof connections.candles === 'object') {
+                candleConnections = 1; // Single connection for candles
+                candleStreams = connections.candles.streams || 0;
+                candleExpected = connections.candles.expectedStreams || 0;
+            }
+            
+            // Check if connections has sub-objects (spot/futures/business/etc)
+            const hasSubObjects = (connections.spot && typeof connections.spot === 'object') || 
+                                  (connections.futures && typeof connections.futures === 'object') ||
+                                  (connections.business && typeof connections.business === 'object') ||
+                                  (connections.linear && typeof connections.linear === 'object') ||
+                                  (connections.perpetual && typeof connections.perpetual === 'object');
+            
+            if (hasSubObjects) {
+                // Sum all market types that are objects with .count
+                const marketTypes = ['spot', 'futures', 'business', 'public', 'linear', 'inverse', 'perpetual'];
+                candleConnections = 0;
+                candleStreams = 0;
+                candleExpected = 0;
+                
+                for (const type of marketTypes) {
+                    if (connections[type] && typeof connections[type] === 'object') {
+                        candleConnections += connections[type].count || 0;
+                        candleStreams += connections[type].totalStreams || 0;
+                        candleExpected += connections[type].expectedStreams || 0;
+                    }
+                }
+            }
+            
+            // Order book metrics - handle all formats
+            let obConnections = 0;
+            const obMarketTypes = ['spot', 'futures', 'linear', 'inverse', 'perpetual'];
+            for (const type of obMarketTypes) {
+                if (orderBooks[type] !== undefined) {
+                    obConnections += typeof orderBooks[type] === 'number' ? orderBooks[type] : 
+                                     (orderBooks[type]?.length || 0);
+                }
+            }
+            // OKX uses orderBooks.connections as a number
+            if (orderBooks.connections && typeof orderBooks.connections === 'number') {
+                obConnections = orderBooks.connections;
+            }
+            const obStreams = orderBooks.totalStreams || 0;
+            const obExpectedStreams = orderBooks.expectedStreams || 0;
+            
+            return `
+                <div class="exchange-card ${status}">
+                    <div class="exchange-header">
+                        <div class="exchange-name">${name}</div>
+                        <span class="status-badge ${status}">${status}</span>
+                    </div>
+                    
+                    <div class="metric-row">
+                        <span class="metric-label">Total Connections</span>
+                        <span class="metric-value">${totalConnections}</span>
+                    </div>
+                    
+                    <div class="metric-row">
+                        <span class="metric-label">Candle Connections</span>
+                        <span class="metric-value">${candleConnections}</span>
+                    </div>
+                    
+                    <div class="metric-row">
+                        <span class="metric-label">Candle Streams</span>
+                        <span class="metric-value ${candleExpected > 0 && candleStreams < candleExpected * 0.9 ? 'warning' : ''}">
+                            ${candleStreams}${candleExpected > 0 ? ' / ' + candleExpected : ''}
+                        </span>
+                    </div>
+                    
+                    ${obConnections > 0 || obStreams > 0 ? `
+                        <div class="metric-row">
+                            <span class="metric-label">OrderBook Connections</span>
+                            <span class="metric-value">${obConnections}</span>
+                        </div>
+                        
+                        <div class="metric-row">
+                            <span class="metric-label">OrderBook Streams</span>
+                            <span class="metric-value ${obExpectedStreams > 0 && obStreams < obExpectedStreams * 0.9 ? 'warning' : ''}">
+                                ${obStreams}${obExpectedStreams > 0 ? ' / ' + obExpectedStreams : ''}
+                            </span>
+                        </div>
+                    ` : ''}
+                    
+                    <div class="metric-row">
+                        <span class="metric-label">Stale Connections</span>
+                        <span class="metric-value ${connectionHealth.staleConnections > 0 ? 'critical' : 'good'}">
+                            ${connectionHealth.staleConnections || 0}
+                        </span>
+                    </div>
+                    
+                    <div class="metric-row">
+                        <span class="metric-label">Unexpected Disconnects</span>
+                        <span class="metric-value ${connectionHealth.unexpectedDisconnects > 0 ? 'warning' : 'good'}">
+                            ${connectionHealth.unexpectedDisconnects || 0}
+                        </span>
+                    </div>
+                    
+                    <div class="metric-row">
+                        <span class="metric-label">Stream Drops</span>
+                        <span class="metric-value ${connectionHealth.streamDrops > 0 ? 'warning' : 'good'}">
+                            ${connectionHealth.streamDrops || 0}
+                        </span>
+                    </div>
+                    
+                    ${(() => {
+                        // Handle different latency formats
+                        let avgMs = 0;
+                        let maxMs = 0;
+                        
+                        // OKX format: performance.latency.avgMs
+                        if (performance.latency?.avgMs !== undefined) {
+                            avgMs = performance.latency.avgMs;
+                            maxMs = performance.latency.maxMs;
+                        }
+                        // Bybit format: performance.latency.spot/linear/inverse
+                        else if (performance.latency?.spot || performance.latency?.linear) {
+                            const spot = performance.latency.spot || {};
+                            const linear = performance.latency.linear || {};
+                            avgMs = Math.max(spot.avgMs || 0, linear.avgMs || 0);
+                            maxMs = Math.max(spot.maxMs || 0, linear.maxMs || 0);
+                        }
+                        // Binance format: data.latency.spot/futures (top-level, not under performance)
+                        else if (data.latency?.spot || data.latency?.futures) {
+                            const spot = data.latency.spot || {};
+                            const futures = data.latency.futures || {};
+                            avgMs = Math.max(spot.avgMs || 0, futures.avgMs || 0);
+                            maxMs = Math.max(spot.maxMs || 0, futures.maxMs || 0);
+                        }
+                        // OKX format: data.latency.business (top-level)
+                        else if (data.latency?.business) {
+                            const business = data.latency.business || {};
+                            avgMs = business.avgMs || 0;
+                            maxMs = business.maxMs || 0;
+                        }
+                        // Crypto.com format: data.latency.perpetual
+                        else if (data.latency?.perpetual) {
+                            const spot = data.latency.spot || {};
+                            const perpetual = data.latency.perpetual || {};
+                            avgMs = Math.max(spot.avgMs || 0, perpetual.avgMs || 0);
+                            maxMs = Math.max(spot.maxMs || 0, perpetual.maxMs || 0);
+                        }
+                        // Legacy format
+                        else if (data.latency?.avgMs !== undefined) {
+                            avgMs = data.latency.avgMs;
+                            maxMs = data.latency.maxMs;
+                        }
+                        
+                        // Round to 1 decimal place
+                        avgMs = Math.round(avgMs * 10) / 10;
+                        maxMs = Math.round(maxMs * 10) / 10;
+                        
+                        return (avgMs > 0 || maxMs > 0) ? `
+                            <div class="metric-row">
+                                <span class="metric-label">Latency (avg/max)</span>
+                                <span class="metric-value ${avgMs > 500 ? 'warning' : avgMs > 1000 ? 'critical' : ''}">${avgMs}ms / ${maxMs}ms</span>
+                            </div>
+                        ` : '';
+                    })()}
+                    
+                    ${(() => {
+                        const weight = performance.weight || data.weight;
+                        if (!weight) return '';
+                        
+                        // Handle different weight formats
+                        let utilizationPercent = 0;
+                        let displayText = '';
+                        
+                        // Single weight value (OKX, Hyperliquid)
+                        if (weight.utilizationPercent !== undefined) {
+                            utilizationPercent = parseFloat(weight.utilizationPercent);
+                            displayText = `${weight.utilizationPercent}%`;
+                        }
+                        // Binance format: spot/futures (show highest)
+                        else if (weight.spot || weight.futures) {
+                            const spotUtil = parseFloat(weight.spot?.utilizationPercent || 0);
+                            const futuresUtil = parseFloat(weight.futures?.utilizationPercent || 0);
+                            utilizationPercent = Math.max(spotUtil, futuresUtil);
+                            displayText = `Spot: ${weight.spot?.utilizationPercent || 0}% / Futures: ${weight.futures?.utilizationPercent || 0}%`;
+                        }
+                        
+                        return `
+                            <div class="metric-row">
+                                <span class="metric-label">Weight Usage</span>
+                                <span class="metric-value ${utilizationPercent > 85 ? 'critical' : utilizationPercent > 70 ? 'warning' : ''}">
+                                    ${displayText}
+                                </span>
+                            </div>
+                        `;
+                    })()}
+                    
+                    ${worker.memoryUsage ? `
+                        <div class="metric-row">
+                            <span class="metric-label">Memory</span>
+                            <span class="metric-value">${Math.round(worker.memoryUsage)} MB</span>
+                        </div>
+                    ` : ''}
+                    
+                    ${worker.uptime ? `
+                        <div class="metric-row">
+                            <span class="metric-label">Worker Uptime</span>
+                            <span class="metric-value">${formatUptime(worker.uptime)}</span>
+                        </div>
+                    ` : ''}
+                    
+                    ${disconnectsHtml}
+                </div>
+            `;
+        }
+
+        function showError(message) {
+            document.getElementById('content').innerHTML = `
+                <div class="error">
+                    <strong>Error loading dashboard:</strong> ${message}
+                </div>
+            `;
+        }
+
+        function updateLastUpdateTime() {
+            document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+        }
+
+        function startAutoRefresh() {
+            if (refreshTimer) {
+                clearInterval(refreshTimer);
+            }
+            refreshTimer = setInterval(fetchDashboardData, REFRESH_INTERVAL);
+        }
+
+        // Initial load
+        fetchDashboardData();
+        startAutoRefresh();
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (refreshTimer) {
+                clearInterval(refreshTimer);
+            }
+        });
+    </script>
+</body>
+</html>
